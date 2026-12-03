@@ -4,16 +4,19 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-# ===== Pengaturan (sama seperti di Pine Script) =====
+# ===== Pengaturan SCALPING M5 =====
 SYMBOL = "XAU/USD"
-INTERVAL = "15min"
-SWING_LEN = 5
+INTERVAL = "5min"
+CANDLE_MIN = 5          # panjang candle (menit), harus sama dengan INTERVAL
+SWING_LEN = 3           # mapping swing lebih pendek untuk scalping
 ATR_LEN = 14
-BO_BODY = 0.5       # body BO minimal x ATR
-RETEST_WIN = 20     # jendela retest (bar)
-SL_BUF = 0.3        # buffer SL x ATR
-RR = 2.0            # TP = RR x jarak SL
-FVG_MIN = 0.2       # ukuran FVG minimal x ATR
+BO_BODY = 0.3           # body BO minimal x ATR
+RETEST_WIN = 12         # jendela retest (bar) = sekitar 1 jam
+FVG_MIN = 0.1           # ukuran FVG minimal x ATR
+SL_ATR = 1.2            # jarak SL minimal dari entry (x ATR)
+SL_BUF = 0.1            # buffer SL di luar low/high candle sinyal (x ATR)
+RR = 1.5                # TP = RR x jarak SL
+MAX_SL_POINTS = 8.0     # sinyal dengan SL lebih jauh dari ini TIDAK dikirim
 
 TD_KEY = os.environ.get("TD_API_KEY", "")
 TG_TOKEN = os.environ.get("TG_TOKEN", "")
@@ -33,7 +36,7 @@ def get_candles():
         params={
             "symbol": SYMBOL,
             "interval": INTERVAL,
-            "outputsize": 300,
+            "outputsize": 400,
             "order": "asc",
             "timezone": "UTC",
             "apikey": TD_KEY,
@@ -57,7 +60,7 @@ def get_candles():
         )
     # buang candle yang masih berjalan (belum close)
     now = datetime.now(timezone.utc)
-    if candles and candles[-1]["t"] + timedelta(minutes=15) > now:
+    if candles and candles[-1]["t"] + timedelta(minutes=CANDLE_MIN) > now:
         candles.pop()
     return candles
 
@@ -145,22 +148,26 @@ def find_signals(c):
         sell = bias == -1 and (retest_dn or in_bear_z) and close < open_
 
         if buy:
+            sl = min(low, close - SL_ATR * a) - SL_BUF * a
+            risk = close - sl
+            if risk > MAX_SL_POINTS:
+                continue  # SL terlalu jauh, lewati
             sig_used = True
-            sl = min(x["l"] for x in c[max(0, i - L + 1) : i + 1]) - a * SL_BUF
-            tp = close + (close - sl) * RR
-            signals.append((i, "BUY", close, sl, tp))
+            signals.append((i, "BUY", close, sl, close + risk * RR))
         elif sell:
+            sl = max(high, close + SL_ATR * a) + SL_BUF * a
+            risk = sl - close
+            if risk > MAX_SL_POINTS:
+                continue
             sig_used = True
-            sl = max(x["h"] for x in c[max(0, i - L + 1) : i + 1]) + a * SL_BUF
-            tp = close - (sl - close) * RR
-            signals.append((i, "SELL", close, sl, tp))
+            signals.append((i, "SELL", close, sl, close - risk * RR))
 
     return signals
 
 
 def main():
     if os.environ.get("MODE") == "test":
-        send_telegram("Bot sinyal XAUUSD M15 aktif. Tes berhasil.")
+        send_telegram("Bot scalping XAUUSD M5 aktif. Tes berhasil.")
         print("Tes terkirim")
         return
 
@@ -181,13 +188,15 @@ def main():
             print("Sinyal sudah pernah dikirim:", key)
             continue
         wib = candles[i]["t"] + timedelta(hours=7)
+        risk = abs(entry - sl)
         text = (
-            f"{side} XAUUSD (M15)\n"
+            f"{side} XAUUSD (M5 scalping)\n"
             f"Entry: {entry:.2f}\n"
             f"SL: {sl:.2f}\n"
             f"TP: {tp:.2f}\n"
             f"Candle close: {wib.strftime('%d-%m %H:%M')} WIB\n"
-            f"Risiko jarak SL: {abs(entry - sl):.2f} poin"
+            f"Jarak SL: {risk:.2f} poin (kira-kira ${risk:.0f} per 0,01 lot)\n"
+            f"Cek harga sekarang dulu, jangan masuk kalau sudah jauh dari Entry."
         )
         send_telegram(text)
         open(STATE_FILE, "w").write(key)
