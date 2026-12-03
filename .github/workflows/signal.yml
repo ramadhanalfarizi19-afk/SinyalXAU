@@ -2,7 +2,7 @@ name: Sinyal XAUUSD
 
 on:
   schedule:
-    - cron: "2,17,32,47 * * * 1-5"
+    - cron: "2-59/5 * * * 1-5"
   workflow_dispatch:
     inputs:
       mode:
