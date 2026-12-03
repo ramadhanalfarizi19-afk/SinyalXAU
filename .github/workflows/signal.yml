@@ -1,0 +1,42 @@
+name: Sinyal XAUUSD
+
+on:
+  schedule:
+    - cron: "2,17,32,47 * * * 1-5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "run atau test"
+        default: "run"
+
+permissions:
+  contents: write
+
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests
+
+      - name: Jalankan bot
+        env:
+          TD_API_KEY: ${{ secrets.TD_API_KEY }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          MODE: ${{ inputs.mode }}
+        run: python bot.py
+
+      - name: Simpan status sinyal terakhir
+        run: |
+          if [ -f last_signal.txt ]; then
+            git config user.name "bot"
+            git config user.email "bot@users.noreply.github.com"
+            git add last_signal.txt
+            git diff --cached --quiet || (git commit -m "update sinyal" && git push)
+          fi
