@@ -138,13 +138,13 @@ def find_signals(c):
 
         retest_up = bias == 1 and low <= bo_level + a * 0.2 and close > bo_level
         in_bull_z = (
-            bull_top is not None and bull_bar >= bo_bar - 3 and low <= bull_top and close > bull_bot
+            bull_top is not None and bull_bar < i and bull_bar >= bo_bar - 3 and low <= bull_top and close > bull_bot
         )
         buy = bias == 1 and (retest_up or in_bull_z) and close > open_
 
         retest_dn = bias == -1 and high >= bo_level - a * 0.2 and close < bo_level
         in_bear_z = (
-            bear_bot is not None and bear_bar >= bo_bar - 3 and high >= bear_bot and close < bear_top
+            bear_bot is not None and bear_bar < i and bear_bar >= bo_bar - 3 and high >= bear_bot and close < bear_top
         )
         sell = bias == -1 and (retest_dn or in_bear_z) and close < open_
 
