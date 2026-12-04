@@ -21,4 +21,6 @@ jobs:
       - name: Jalankan backtest
         env:
           TD_API_KEY: ${{ secrets.TD_API_KEY }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
         run: python backtest.py
