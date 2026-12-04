@@ -206,9 +206,41 @@ def run(c):
     print("Kalau strategi tidak jauh lebih baik dari pembanding acak, anggap belum ada keunggulan.")
 
 
-if __name__ == "__main__":
+class Tee:
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, x):
+        for s in self.streams:
+            s.write(x)
+
+    def flush(self):
+        for s in self.streams:
+            s.flush()
+
+
+def main():
+    import io
+
+    buf = io.StringIO()
+    real = sys.stdout
+    sys.stdout = Tee(real, buf)
+    ok = True
     try:
         run(get_data())
     except Exception as e:
         print("ERROR:", e)
+        ok = False
+    sys.stdout = real
+
+    # kirim hasil ke Telegram supaya tidak perlu membuka log GitHub
+    text = buf.getvalue()
+    if os.environ.get("TG_TOKEN") and os.environ.get("TG_CHAT_ID"):
+        for k in range(0, len(text), 3800):
+            bot.send_telegram(text[k : k + 3800])
+    if not ok:
         sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
